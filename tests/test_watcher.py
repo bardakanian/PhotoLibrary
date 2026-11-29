@@ -45,12 +45,14 @@ class ChangeBatcherTests(unittest.TestCase):
 
 class RelevantPathTests(unittest.TestCase):
     def test_only_hidden_names_inside_the_library_count(self):
-        roots = ("/Users/me/.backup/Photos",)
-        self.assertTrue(_relevant("/Users/me/.backup/Photos/2026-1/a.jpg", False, roots))
-        self.assertTrue(_relevant("/Users/me/.backup/Photos/2026-1", True, roots))
-        self.assertFalse(_relevant("/Users/me/.backup/Photos/.hidden/a.jpg", False, roots))
-        self.assertFalse(_relevant("/Users/me/.backup/Photos/2026-1/._a.jpg", False, roots))
-        self.assertFalse(_relevant("/Users/me/.backup/Photos/notes.txt", False, roots))
+        # Spelled with this system's separator, as watchdog reports paths (backslashes on Windows)
+        root = os.path.join(os.sep, "Users", "me", ".backup", "Photos")
+        roots = (root,)
+        self.assertTrue(_relevant(os.path.join(root, "2026-1", "a.jpg"), False, roots))
+        self.assertTrue(_relevant(os.path.join(root, "2026-1"), True, roots))
+        self.assertFalse(_relevant(os.path.join(root, ".hidden", "a.jpg"), False, roots))
+        self.assertFalse(_relevant(os.path.join(root, "2026-1", "._a.jpg"), False, roots))
+        self.assertFalse(_relevant(os.path.join(root, "notes.txt"), False, roots))
 
 
 @unittest.skipUnless(WATCHDOG_ENABLED, "watchdog not installed")
