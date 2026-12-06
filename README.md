@@ -282,8 +282,8 @@ python app.py
 python tools/make_launcher.py
 ```
 
-This builds `dist/Photo Library.app` and installs a copy in `~/Applications`. You can
-double-click it, find it with Spotlight, or drag it to the Dock. It's a few KB and contains
+This builds `Photo Library.app` and puts it on the Desktop. You can
+double-click it there, or drag it to the Dock. It's a few KB and contains
 no code of its own: it runs this project's `app.py` with the project's `.venv`, so it
 always runs your latest code. Notes:
 

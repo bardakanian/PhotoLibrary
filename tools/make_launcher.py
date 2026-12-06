@@ -1,7 +1,7 @@
 """Build a small launcher that runs this project like an installed app.
 
 macOS ("Photo Library.app"):
-    python tools/make_launcher.py              # builds dist/Photo Library.app and installs it in ~/Applications
+    python tools/make_launcher.py              # builds Photo Library.app and puts it on the Desktop
     python tools/make_launcher.py --no-install # only builds dist/Photo Library.app
 
 Windows ("Photo Library" shortcut):
@@ -188,9 +188,8 @@ def build(output_dir: Path) -> Path:
 
 
 def install(bundle: Path) -> Path:
-    """Copy into ~/Applications, replacing only an earlier copy of this launcher."""
-    applications = Path.home() / "Applications"
-    applications.mkdir(exist_ok=True)
+    """Copy onto the Desktop, replacing only an earlier copy of this launcher."""
+    applications = Path.home() / "Desktop"
     target = applications / bundle.name
     if target.exists():
         try:
@@ -271,7 +270,7 @@ def main() -> None:
         sys.exit("The launcher is for macOS and Windows. On other systems, run: python app.py")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--no-install", action="store_true",
-                        help="only build in dist/ (don't install into ~/Applications or the Start menu and Desktop)")
+                        help="only build in dist/ (don't put it on the Desktop, or in the Start menu and Desktop on Windows)")
     args = parser.parse_args()
     if sys.platform == "win32":
         link = build_windows(PROJECT / "dist")

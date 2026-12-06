@@ -5,6 +5,9 @@ With every change, bump `VERSION` in `photolibrary/core/constants.py` and add an
 Versions before 1.6.0 were numbered afterwards from the git history: a minor version for each
 commit that added features, a patch version for each fix.
 
+## 1.24.1 — 2026-12-06
+- `tools/make_launcher.py` puts `Photo Library.app` on the Desktop on macOS instead of in `~/Applications`, so there's one launcher. Windows is unchanged.
+
 ## 1.24.0 — 2026-12-06
 - The application log now also records every status-bar line (scans, folders added or removed, people, exports, Trash, thumbnail clean-up) and every error message shown, not just errors and freezes. Progress counters are not logged line by line; their start and result are.
 - Every log line starts with the date, time and version. On macOS the log is now `~/Library/Logs/Photo Library.log` (Console.app shows it); with `PHOTO_LIBRARY_HOME`, and on Windows, it stays `photo_library.log` in the data folder. Past 5 MB it is renamed to `Photo Library.old.log` (replacing the previous one) and a new file is started. It is written off the UI thread, and a log that can't be written is skipped.
