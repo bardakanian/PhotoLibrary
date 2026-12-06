@@ -16,6 +16,7 @@ from ..core.grouping import LibrarySnapshot, build_snapshot
 from ..core.indexer import index_folders
 from ..core.library_roots import root_conflict
 from ..core.media import FFMPEG_ENABLED, HEIC_ENABLED, open_in_default_app, reveal_in_file_manager
+from ..core import activity_log
 from ..core import media as media_module
 from ..core.cache_cleanup import cache_size, clear_thumbnail_cache, prune_thumbnail_cache
 from ..core import database as database_module
@@ -52,6 +53,7 @@ from .widgets.info_panel import REVEAL_LABEL, InfoPanel
 from .widgets.sidebar import UNNAMED, Sidebar
 
 LOGGER = logging.getLogger(__name__)
+STATUS_LOG = activity_log.STATUS
 # Jobs that took this long get a notification when they finish: you've likely looked away.
 ANNOUNCE_AFTER_SECONDS = 60
 MODE_LABELS = (("years", "Years"), ("months", "Months"), ("all", "All Photos"))
@@ -522,7 +524,7 @@ class MainWindow(QMainWindow):
         if not FFMPEG_ENABLED:
             missing.append("video thumbnails and metadata")
         if missing:
-            self.status.setText("Optional support unavailable: " + ", ".join(missing))
+            self.set_status("Optional support unavailable: " + ", ".join(missing))
 
     def _update_folder_label(self) -> None:
         roots = self.roots
@@ -561,7 +563,7 @@ class MainWindow(QMainWindow):
             self.model.set_snapshot(None)
             self.sidebar.clear_albums()
         self._library_folders_changed()
-        self.status.setText(f"Added “{folder.name}” to the library  ·  indexing…")
+        self.set_status(f"Added “{folder.name}” to the library  ·  indexing…")
         self.start_indexing()
         return True
 
@@ -612,7 +614,7 @@ class MainWindow(QMainWindow):
 
         def done(_removed):
             self._library_folders_changed()
-            self.status.setText(f"Removed “{folder.name}” from the library")
+            self.set_status(f"Removed “{folder.name}” from the library")
             if self.roots:
                 self.start_indexing()  # refreshes the totals, then warming tidies up its thumbnails
             else:
@@ -652,7 +654,7 @@ class MainWindow(QMainWindow):
         if self.index_thread and self.index_thread.is_alive():
             self.pending_index_start = True
             self.stop_event.set()
-            self.status.setText("Stopping the current scan…")
+            self.set_status("Stopping the current scan…")
             QTimer.singleShot(80, self.start_indexing)
             return
         self.pending_index_start = False
@@ -676,7 +678,7 @@ class MainWindow(QMainWindow):
             self.progress.setRange(0, 0)
             self.progress.show()
             self.rescan_button.setEnabled(False)
-            self.status.setText("Looking for photos and videos…")
+            self.set_status("Looking for photos and videos…")
             self._update_empty_state()
         elif event_type == "scan_total":
             self.progress.setRange(0, max(1, event["total"]))
@@ -691,9 +693,10 @@ class MainWindow(QMainWindow):
             if key != self.scan_eta_key:
                 self.scan_eta, self.scan_eta_key = Eta(), key
             left = time_left_text(self.scan_eta.remaining(event["processed"], event["total"]))
-            self.status.setText(
+            self.set_status(
                 f"Indexing{folder}  ·  {event['processed']:,} of {event['total']:,}  ·  "
-                f"{event['updated']:,} new or changed  ·  {left}"
+                f"{event['updated']:,} new or changed  ·  {left}",
+                log=False,
             )
         elif event_type == "batch_committed":
             if not self.reload_timer.isActive():
@@ -703,7 +706,7 @@ class MainWindow(QMainWindow):
             self.scanning = False
             self.progress.hide()
             if self.pending_index_start:
-                self.status.setText("Starting requested scan…")
+                self.set_status("Starting requested scan…")
                 return
             if self.pending_rescan and event_type == "scan_complete":
                 # Files changed while this scan ran; look again so nothing is missed.
@@ -745,17 +748,17 @@ class MainWindow(QMainWindow):
                     self.load_insights()
                 self.start_warming()
             elif event_type == "scan_cancelled":
-                self.status.setText("Indexing cancelled")
+                self.set_status("Indexing cancelled")
             elif event.get("missing_folders") and not event.get("failed_folders"):
                 # Every folder is missing (say, an unplugged drive): keep showing what was indexed.
-                self.status.setText("Library folder not found  ·  showing what was indexed before")
+                self.set_status("Library folder not found  ·  showing what was indexed before")
                 self._update_empty_state()
             elif event.get("failed_folders"):
                 # A folder that can't be read keeps its index too (see MediaIndexer.run).
-                self.status.setText("The library folder couldn't be read  ·  showing what was indexed before")
+                self.set_status("The library folder couldn't be read  ·  showing what was indexed before")
                 self._update_empty_state()
             else:
-                self.status.setText("Indexing failed")
+                self.set_status("Indexing failed")
                 LOGGER.error("Indexing failed: %s", event.get("message", "Unknown error"))
                 self._error("Unable to index the library",
                             "The folder may be unavailable or contain files that cannot be read. "
@@ -857,7 +860,7 @@ class MainWindow(QMainWindow):
         showing = show or self.status.text().startswith("Library ready")
         self.ready_text = "Library ready  ·  " + "  ·  ".join([count, *self.scan_notes])
         if showing:
-            self.status.setText(self.ready_text)
+            self.set_status(self.ready_text)
 
     def set_album_hidden(self, root: str, album: str, hide: bool = True) -> None:
         """Hide an album from All Photos, Photos, Videos, search, counts and Insights (or show it again).
@@ -872,10 +875,10 @@ class MainWindow(QMainWindow):
                                        else [entry for entry in self.hidden_albums if entry != pair])
         self._save_settings()
         if hide:
-            self.status.setText(f"Hid “{album}”  ·  its photos no longer appear in All Photos. "
+            self.set_status(f"Hid “{album}”  ·  its photos no longer appear in All Photos. "
                                 "Show it again from Hidden Albums in the sidebar.")
         else:
-            self.status.setText(f"“{album}” is back in All Photos")
+            self.set_status(f"“{album}” is back in All Photos")
         self.refresh_library()
         if self.insights_active:
             self.load_insights()
@@ -957,7 +960,7 @@ class MainWindow(QMainWindow):
             return
         self.applied_request_id = request_id
         LOGGER.error("Library query failed", exc_info=error)
-        self.status.setText("The library index could not be read. Try rescanning.")
+        self.set_status("The library index could not be read. Try rescanning.")
 
     def _apply_snapshot(self, snapshot: LibrarySnapshot | None, request_id: int, keep_position: bool = True) -> None:
         if request_id != self.query_request_id:
@@ -1283,7 +1286,7 @@ class MainWindow(QMainWindow):
         if self.scanning:
             self.pending_rescan = True
             return
-        self.status.setText("Changes found in the library folder  ·  updating…")
+        self.set_status("Changes found in the library folder  ·  updating…")
         self.start_indexing()
 
     def _move_to_trash(self, path: Path) -> bool:
@@ -1375,9 +1378,9 @@ class MainWindow(QMainWindow):
             self.progress.setRange(0, max(1, total))
             self.progress.setValue(done)
             self.progress.show()
-            self.status.setText(f"Preparing thumbnails  ·  {done:,} of {total:,}  ·  "
+            self.set_status(f"Preparing thumbnails  ·  {done:,} of {total:,}  ·  "
                                 f"{time_left_text(self.warm_eta.remaining(done, total))}  ·  "
-                                "scrolling gets faster as this finishes")
+                                "scrolling gets faster as this finishes", log=False)
         elif event["type"] == "done":
             self.warm_pending = False
             result: WarmResult = event["result"]
@@ -1397,7 +1400,7 @@ class MainWindow(QMainWindow):
             if pruned and pruned.removed:
                 notes.append(f"freed {format_size(pruned.freed_bytes)} of old thumbnails")
             if notes:
-                self.status.setText(self.ready_text + "  ·  " + "  ·  ".join(notes))
+                self.set_status(self.ready_text + "  ·  " + "  ·  ".join(notes))
             self.start_people()
         else:
             self.warm_pending = False
@@ -1463,12 +1466,12 @@ class MainWindow(QMainWindow):
             # The Mac said it was getting hot: analysis waits (and its time-left estimate with it).
             self.people_paused = event["paused"]
             if event["paused"]:
-                self.status.setText("Finding people  ·  paused while the Mac cools down")
+                self.set_status("Finding people  ·  paused while the Mac cools down")
             else:
                 self.people_eta_resumed = True  # time the rest afresh: the pause isn't slow progress
             return
         if kind == "downloading":
-            self.status.setText("Downloading the face models (about 38 MB, once)…")
+            self.set_status("Downloading the face models (about 38 MB, once)…")
         elif kind == "engine":
             self.face_device = event["device"]
         elif kind == "progress":
@@ -1483,8 +1486,8 @@ class MainWindow(QMainWindow):
             self.progress.setValue(done)
             self.progress.show()
             device = f"  ·  on the {self.face_device}" if self.face_device else ""
-            self.status.setText(f"Finding people  ·  {done:,} of {total:,} photos{device}  ·  "
-                                f"{time_left_text(self.people_eta.remaining(done, total))}")
+            self.set_status(f"Finding people  ·  {done:,} of {total:,} photos{device}  ·  "
+                                f"{time_left_text(self.people_eta.remaining(done, total))}", log=False)
         elif kind == "cancelled":
             self.progress.hide()
         elif kind == "done":
@@ -1494,7 +1497,7 @@ class MainWindow(QMainWindow):
             if analyzed:
                 took = self.people_started.elapsed() if self.people_eta_key and self.people_eta_key[0] == event["id"] else 0
                 timing = f" in {format_duration_words(took)}" if took >= 10 else ""
-                self.status.setText(self.ready_text + f"  ·  people updated from {analyzed:,} photos{timing}")
+                self.set_status(self.ready_text + f"  ·  people updated from {analyzed:,} photos{timing}")
                 if took:
                     self._announce_if_long(self.people_started, "People updated",
                                            f"{analyzed:,} photos analysed for faces in {format_duration_words(took)}.")
@@ -1504,7 +1507,7 @@ class MainWindow(QMainWindow):
         else:
             self.people_pending = False
             self.progress.hide()
-            self.status.setText(f"Couldn't find people: {event.get('message')}")
+            self.set_status(f"Couldn't find people: {event.get('message')}")
             LOGGER.error("Finding people failed: %s", event.get("message"))
 
     def rename_person(self, person_id: int) -> None:
@@ -1544,12 +1547,12 @@ class MainWindow(QMainWindow):
             return
         person, ids = self.scope_album, [item.id for item in self.target_items()]
         if not ids:
-            self.status.setText("Select the photos that aren't this person")
+            self.set_status("Select the photos that aren't this person")
             return
         name = self.sidebar.person_name(person)
 
         def done(_result):
-            self.status.setText(f"Removed {len(ids):,} photo{'s' if len(ids) != 1 else ''} from {name}")
+            self.set_status(f"Removed {len(ids):,} photo{'s' if len(ids) != 1 else ''} from {name}")
             self.refresh_library()
 
         repository = self.repository
@@ -1696,7 +1699,7 @@ class MainWindow(QMainWindow):
         repository = self.repository
 
         def done(_result):
-            self.status.setText(f"Added {len(yes):,} faces to people" + (f", {len(no):,} marked as not them" if no else ""))
+            self.set_status(f"Added {len(yes):,} faces to people" + (f", {len(no):,} marked as not them" if no else ""))
             if not self.review_active:
                 self.refresh_library()
 
@@ -1862,9 +1865,9 @@ class MainWindow(QMainWindow):
         if len(items) == 1:
             callback(items[0])
         elif not items:
-            self.status.setText("Select a photo or video first")
+            self.set_status("Select a photo or video first")
         else:
-            self.status.setText("Select a single item for this")
+            self.set_status("Select a single item for this")
 
     def _update_info(self) -> None:
         if self.viewer_active:
@@ -1938,10 +1941,10 @@ class MainWindow(QMainWindow):
         """Copy the selected photos and videos (originals, as they are) into a folder the user picks."""
         items = self.target_items()
         if not items:
-            self.status.setText("Select photos or videos to export (in All Photos, Edit ▸ Select All selects everything)")
+            self.set_status("Select photos or videos to export (in All Photos, Edit ▸ Select All selects everything)")
             return
         if self.export_thread is not None and self.export_thread.is_alive():
-            self.status.setText("An export is already running")
+            self.set_status("An export is already running")
             return
         folder = self._choose_export_folder(len(items))
         if folder is None:
@@ -1978,13 +1981,13 @@ class MainWindow(QMainWindow):
             return
         kind = event["type"]
         if kind == "progress":
-            self.status.setText(f"Exporting  ·  {event['done']:,} of {event['total']:,}")
+            self.set_status(f"Exporting  ·  {event['done']:,} of {event['total']:,}", log=False)
         elif kind == "error":
             self._error("Export failed", event.get("message") or "Details were written to the application log.")
         elif kind == "done":
             result, folder = event["result"], event["folder"]
             if result.refused:
-                self.status.setText(self.ready_text)
+                self.set_status(self.ready_text)
                 self._error("Can't export to that folder", result.refused)
                 return
             copied = f"{result.copied:,} item{'s' if result.copied != 1 else ''}"
@@ -1993,7 +1996,7 @@ class MainWindow(QMainWindow):
                 text += f"  ·  {result.renamed:,} renamed, as the name was taken"
             if result.cancelled:
                 text = f"Export stopped after {copied}"
-            self.status.setText(text)
+            self.set_status(text)
             if result.failed:
                 names = "\n".join(f"• {path.name}: {reason}" for path, reason in result.failed[:8])
                 more = f"\n…and {len(result.failed) - 8:,} more" if len(result.failed) > 8 else ""
@@ -2004,7 +2007,7 @@ class MainWindow(QMainWindow):
         items = self.target_items()
         folders = self.roots
         if not items or not folders:
-            self.status.setText("Select photos or videos to move to the Trash")
+            self.set_status("Select photos or videos to move to the Trash")
             return
         if self.trash_in_progress:
             return
@@ -2042,7 +2045,7 @@ class MainWindow(QMainWindow):
             self.viewer.video.stop()
         first_row = self.model.row_for_item_id(items[0].id) if self.model.mode == "all" else None
         self.trash_in_progress = True
-        self.status.setText(f"Moving {len(items):,} item{'s' if len(items) != 1 else ''} to the Trash…")
+        self.set_status(f"Moving {len(items):,} item{'s' if len(items) != 1 else ''} to the Trash…")
         repository = self.repository
         run_async(
             self.io_pool,
@@ -2062,7 +2065,7 @@ class MainWindow(QMainWindow):
         if removed:
             self.loader.forget(removed)
             count = len(removed)
-            self.status.setText(f"Moved {count:,} item{'s' if count != 1 else ''} to the Trash")
+            self.set_status(f"Moved {count:,} item{'s' if count != 1 else ''} to the Trash")
             if result.unpaired:
                 self.refresh_library()  # a Live Photo's clip stayed behind and is now a video of its own
             else:
@@ -2175,7 +2178,7 @@ class MainWindow(QMainWindow):
         self.sidebar.tree.viewport().update()
         self.stop_warming()
         self.warm_pending = True
-        self.status.setText("Making sharper thumbnails in the background…" if quality == "high" else
+        self.set_status("Making sharper thumbnails in the background…" if quality == "high" else
                             "Making standard thumbnails in the background; the larger ones are then deleted…")
         if not self.scanning:  # a running scan starts warming when it ends
             self.start_warming()
@@ -2236,7 +2239,7 @@ class MainWindow(QMainWindow):
                     else clear_thumbnail_cache(media_module.THUMBNAIL_DIR))
 
         def done(result):
-            self.status.setText(f"Freed {format_size(result.freed_bytes)}: thumbnails of removed folders deleted")
+            self.set_status(f"Freed {format_size(result.freed_bytes)}: thumbnails of removed folders deleted")
             if dialog is not None:
                 self._show_cache_info(dialog)
             if not self.scanning:  # a running scan starts warming when it ends
@@ -2265,7 +2268,7 @@ class MainWindow(QMainWindow):
             self.loader.reset()  # drops pixmaps and remembered failures; cells reload from new thumbnails
             self.view.viewport().update()
             self.sidebar.tree.viewport().update()
-            self.status.setText(f"Deleted all thumbnails ({format_size(result.freed_bytes)})  ·  making them again…")
+            self.set_status(f"Deleted all thumbnails ({format_size(result.freed_bytes)})  ·  making them again…")
             if dialog is not None:
                 self._show_cache_info(dialog)
             if not self.scanning:
@@ -2273,7 +2276,16 @@ class MainWindow(QMainWindow):
 
         run_async(self.io_pool, run, done, lambda error: LOGGER.error("Could not delete thumbnails", exc_info=error))
 
+    def set_status(self, text: str, log: bool = True) -> None:
+        """Show text in the status bar and copy it to the application log.
+
+        Progress ticks pass log=False: their stage and result are logged instead."""
+        if log and text != self.status.text():
+            STATUS_LOG.info(text)
+        self.status.setText(text)
+
     def _error(self, title: str, message: str) -> None:
+        STATUS_LOG.error("%s: %s", title, message)
         QMessageBox.critical(self, title, message)
 
     def closeEvent(self, event: QCloseEvent) -> None:

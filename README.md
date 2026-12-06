@@ -307,7 +307,7 @@ latest code. Notes:
 
 - Re-run the script if you move the project folder or recreate `.venv`.
 - `--no-install` only builds `dist\Photo Library.lnk`.
-- Errors go to `~/.photo_library/photo_library.log`.
+- Status-bar lines and errors go to `~/Library/Logs/Photo Library.log` on macOS (`photo_library.log` in the data folder on Windows or with `PHOTO_LIBRARY_HOME`), each with the date, time and version. It is kept under 5 MB.
 
 To try it without your own photos, generate a synthetic library first:
 
@@ -425,6 +425,7 @@ photolibrary/
 │   ├── cache_cleanup.py   Removes thumbnails no indexed file needs
 │   ├── cache.py           Cost-bounded LRU cache
 │   ├── workqueue.py       Re-prioritisable background job queue
+│   ├── activity_log.py    Application log: status lines and errors, written off the UI thread
 │   ├── formatting.py      Labels for sizes, durations, dates
 │   ├── progress.py        Time-left estimates for long jobs
 │   ├── thermal.py         The Mac's thermal state, so face finding eases off when it's warm
@@ -469,11 +470,11 @@ SKIP_UI_TESTS=1 python -m unittest
 ```
 
 If the app or video playback pauses, look for "UI thread not responding" in
-`~/.photo_library/photo_library.log`: each entry shows what every thread was doing at that
+`~/Library/Logs/Photo Library.log`: each entry shows what every thread was doing at that
 moment.
 
-App data (config, the SQLite index, thumbnails and the log) lives in
-`~/.photo_library/`. Set `PHOTO_LIBRARY_HOME` to use a different folder, for example
+App data (config, the SQLite index and thumbnails) lives in
+`~/.photo_library/`; on macOS the log is `~/Library/Logs/Photo Library.log`. Set `PHOTO_LIBRARY_HOME` to use a different folder, for example
 for a demo library:
 
 ```bash

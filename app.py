@@ -8,19 +8,12 @@ from PySide6.QtCore import QCoreApplication, QLoggingCategory, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from photolibrary.core.constants import APP_DIR, APP_NAME, VERSION
+from photolibrary.core import activity_log
+from photolibrary.core.constants import APP_NAME, VERSION
 
 
 def configure_logging() -> None:
-    try:
-        APP_DIR.mkdir(parents=True, exist_ok=True)
-        logging.basicConfig(
-            filename=APP_DIR / "photo_library.log",
-            level=logging.INFO,
-            format="%(asctime)s %(levelname)s %(threadName)s %(name)s: %(message)s",
-        )
-    except OSError:
-        logging.basicConfig(level=logging.INFO)
+    activity_log.configure()
 
 
 def quiet_qt_logging() -> None:
