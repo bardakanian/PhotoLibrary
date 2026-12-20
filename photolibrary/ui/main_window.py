@@ -3,8 +3,8 @@ import logging
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QFile, QObject, QThreadPool, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeySequence
+from PySide6.QtCore import QByteArray, QEvent, QFile, QObject, QRect, QSize, QThreadPool, QTimer, Qt, Signal
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QCursor, QKeySequence
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtWidgets import (
     QApplication, QInputDialog, QMenu, QButtonGroup, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
@@ -41,6 +41,7 @@ from .pages.grid_page import GridPage
 from .pages.insights_page import LibraryInsightsPage
 from .pages.review_page import ReviewPage
 from .pages.viewer_page import ViewerPage
+from .share import share_available, share_label, show_share_menu
 from .tasks import cancel_queued, run_async
 from .theme import ThemeManager
 from .thumbnails import ThumbnailLoader, grid_edge, set_high_quality
@@ -63,6 +64,11 @@ class IndexEvents(QObject):
     """Carries indexer events from its thread to the UI thread."""
 
     received = Signal(object)
+
+
+def native_keys(keys: str) -> str:
+    """A shortcut as this system writes it: ⇧⌘R on macOS, Ctrl+Shift+R elsewhere."""
+    return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
 
 
 class MainWindow(QMainWindow):
@@ -348,6 +354,22 @@ class MainWindow(QMainWindow):
         self.viewer_info_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.viewer_info_button.clicked.connect(self.toggle_info)
         self.viewer.top_bar_layout.addWidget(self.viewer_info_button)
+        # Less-used ways out of the app share one menu, to keep the viewer's bar short. The shortcuts
+        # are the Go menu's; here they are only shown (text after a tab), not registered twice.
+        self.viewer_more_button = self._viewer_button("⋯", "More: reveal in Finder or open in the default app")
+        self.viewer_more_menu = QMenu(self.viewer_more_button)
+        self.viewer_more_menu.addAction(f"{REVEAL_LABEL}\t{native_keys('Ctrl+Shift+R')}",
+                                        lambda: self._with_target(self.reveal_item))
+        self.viewer_more_menu.addAction(f"Open in Default App\t{native_keys('Ctrl+Shift+O')}",
+                                        lambda: self._with_target(self.open_in_default_app))
+        self.viewer_more_button.setMenu(self.viewer_more_menu)
+        self.viewer.top_bar_layout.addWidget(self.viewer_more_button)
+        self.viewer_share_button = self._viewer_button(share_label(1), "Share with AirDrop, Messages, Mail and more",
+                                                       compact=False)
+        self.viewer_share_button.clicked.connect(
+            lambda: self.share_items(self.target_items(), self.viewer_share_button, self.viewer_share_button.rect()))
+        self.viewer_share_button.setVisible(share_available())
+        self.viewer.top_bar_layout.addWidget(self.viewer_share_button)
         self.insights = LibraryInsightsPage(self.theme.colors)
         self.insights.back_requested.connect(self.close_insights)
         self.review = ReviewPage(self.loader, self.theme)
@@ -400,6 +422,8 @@ class MainWindow(QMainWindow):
         self.info_panel.set_hour12(uses_12_hour(self.settings.time_format))
         self.info_panel.reveal_requested.connect(self.reveal_item)
         self.info_panel.open_requested.connect(self.open_in_default_app)
+        self.info_panel.share_requested.connect(
+            lambda items: self.share_items(items, self.info_panel.share_button, self.info_panel.share_button.rect()))
         self.info_panel.trash_requested.connect(self.move_to_trash)
         self.info_panel.setVisible(self.settings.info_panel_visible)
         self.splitter.addWidget(self.info_panel)
@@ -1248,6 +1272,42 @@ class MainWindow(QMainWindow):
     def reveal_item(self, item) -> None:
         self._run_file_command(lambda: reveal_in_file_manager(item.path), "Unable to show the file")
 
+    @staticmethod
+    def _viewer_button(text: str, tooltip: str, compact: bool = True) -> QPushButton:
+        button = QPushButton(text)
+        button.setToolTip(tooltip)
+        button.setAccessibleName(tooltip)
+        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # keys belong to the viewer, as with its own buttons
+        if compact:
+            button.setProperty("compact", True)
+        return button
+
+    def share_items(self, items: list, anchor: QWidget, rect: QRect | None = None) -> None:
+        """Show the macOS share menu for `items` at `rect` in `anchor`, or at the mouse pointer
+        (after a right-click). The files are checked off the UI thread first."""
+        if not items:
+            self.set_status("Select a photo or video first")
+            return
+        if rect is None:
+            rect = QRect(anchor.mapFromGlobal(QCursor.pos()), QSize(1, 1))
+        paths = [item.path for item in items]
+
+        def done(missing: list):
+            if missing:
+                more = f" and {len(missing) - 1:,} more" if len(missing) > 1 else ""
+                self._error("Unable to share", f"{missing[0].name}{more} no longer exists, or its drive "
+                            "is disconnected.")
+                return
+            success, detail = self._show_share_menu(paths, anchor, rect)
+            if not success:
+                self._error("Unable to share", detail or "")
+
+        run_async(self.io_pool, lambda: [path for path in paths if not path.exists()], done)
+
+    def _show_share_menu(self, paths: list, anchor: QWidget, rect: QRect) -> tuple[bool, str | None]:
+        """Separate so tests can see what would be shared without a real menu."""
+        return show_share_menu(paths, anchor, rect)
+
     def _run_file_command(self, command, title: str) -> None:
         def done(result):
             success, detail = result
@@ -1917,6 +1977,8 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addAction(REVEAL_LABEL, lambda: self.reveal_item(items[0])).setEnabled(single)
         menu.addAction("Open in Default App", lambda: self.open_in_default_app(items[0])).setEnabled(single)
+        if share_available():
+            menu.addAction(share_label(len(items)), lambda: self.share_items(items, self.view.viewport()))
         menu.addAction("Export…" if single else f"Export {len(items):,} Items…", self.export_selected)
         menu.addSeparator()
         if self.scope_kind == "person":

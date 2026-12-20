@@ -33,6 +33,7 @@ def build_stylesheet(c: Palette) -> str:
     QPushButton[variant="ghost"] {{ background: transparent; border-color: transparent; }}
     QPushButton[variant="ghost"]:hover {{ background: {c.surface_alt}; }}
     QPushButton[variant="danger"] {{ color: {c.danger}; background: transparent; border-color: {c.danger}; }}
+    QPushButton[compact="true"]::menu-indicator {{ image: none; width: 0; }}
     QPushButton[compact="true"] {{ min-width: {Metrics.CONTROL_HEIGHT}px; max-width: {Metrics.CONTROL_HEIGHT}px; padding: 0; }}
     QLineEdit, QComboBox {{ min-height: {Metrics.CONTROL_HEIGHT}px; padding: 0 10px; background: {c.surface};
         border: 1px solid {c.border_strong}; border-radius: {Metrics.RADIUS_SMALL}px; }}

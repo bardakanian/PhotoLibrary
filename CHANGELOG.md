@@ -5,6 +5,11 @@ With every change, bump `VERSION` in `photolibrary/core/constants.py` and add an
 Versions before 1.6.0 were numbered afterwards from the git history: a minor version for each
 commit that added features, a patch version for each fix.
 
+## 1.25.0 — 2026-12-20
+- **Share…** on macOS opens the system share menu (AirDrop, Messages, Mail, Notes, Photos and the rest) for the photo or video in the viewer, or for every selected item: a button in the viewer's bar and the Info panel, and an item in the grid's right-click menu ("Share 3 Items…"). Files that have gone missing are reported instead of shared. It isn't offered on Windows.
+- The viewer's bar has a **⋯** menu with Reveal in Finder (⇧⌘R) and Open in Default App (⇧⌘O), which the viewer had only in the Go menu.
+- New macOS dependency: `pyobjc-framework-Cocoa`, which lets the app open the share menu.
+
 ## 1.24.1 — 2026-12-06
 - `tools/make_launcher.py` puts `Photo Library.app` on the Desktop on macOS instead of in `~/Applications`, so there's one launcher. Windows is unchanged.
 

@@ -99,11 +99,11 @@ incremental indexer) come from the On This Day app.
   `2023-05-14` or `14 May 2023`. Words and dates combine (`beach 2023`). Search applies
   to the current sidebar selection. Esc clears it, and Return jumps to the results.
 - **Info panel** (⌘I or the ⓘ button) shows the filename, date taken, dimensions, file
-  size, camera, duration for videos, album and path. It has **Reveal in Finder** and
-  **Open in Default App** buttons. With several items selected it shows the count, the
+  size, camera, duration for videos, album and path. It has **Reveal in Finder**,
+  **Open in Default App** and (macOS) **Share…** buttons. With several items selected it shows the count, the
   date range and the total size. It works in the viewer too.
 - **Selection** works like Photos: click, ⌘-click to add, ⇧-click for a range, ⌘A, and Esc
-  to deselect. Right-click for Open, Get Info, Reveal, Open in Default App, Export and Move to Trash.
+  to deselect. Right-click for Open, Get Info, Reveal, Open in Default App, Share, Export and Move to Trash.
 - **Export** (⇧⌘E, File ▸ Export…, or right-click) copies the selection, or the item open in
   the viewer, into a folder you pick: the original files as they are, dates kept, all in that
   one folder. A name already there gets a number ("IMG_0001 (2).heic"); nothing is overwritten.
@@ -129,7 +129,9 @@ incremental indexer) come from the On This Day app.
   between launches. If you're at the top when you switch, you stay at the top; further
   down, the photo you were looking at stays in view.
 - **Viewer**: double-click, Return or ⌘↓ opens an item full-window. ← and → step through
-  the library. Esc (or ⌘↑) returns to the grid exactly where you left it.
+  the library. Esc (or ⌘↑) returns to the grid exactly where you left it. The bar's **⋯** menu
+  has Reveal in Finder and Open in Default App, and **Share…** (macOS) opens the system share
+  menu: AirDrop, Messages, Mail, Notes and more.
   - **Photos** are shown with their EXIF rotation applied. Zoom with ⌘-scroll, pinch,
     ⌘= / ⌘−, or a double-click (Fit ↔ 100%), and drag to pan. The grid thumbnail
     appears at once, then a screen-sized decode replaces it; zooming in past that loads
@@ -252,6 +254,7 @@ QT_LOGGING_RULES="qt.multimedia.*=true" python app.py
   - imageio-ffmpeg (video dates, thumbnails and metadata)
   - watchdog (folder watching)
   - opencv-python-headless (People: finding and recognising faces; brings numpy)
+  - pyobjc-framework-Cocoa (macOS only: the Share… menu)
 - Optional on Windows, in `requirements-cuda.txt`: onnxruntime-gpu with its CUDA 12 and cuDNN
   libraries, and onnx (People on an NVIDIA graphics card)
 
@@ -440,6 +443,7 @@ photolibrary/
     ├── tasks.py           run_async helper for background work
     ├── freeze_monitor.py  Logs what every thread was doing when the UI stalls
     ├── notifications.py   System notifications when a long job finishes
+    ├── share.py           The macOS share menu (AirDrop, Messages, Mail…)
     ├── viewer_images.py   Background full-size photo decoding for the viewer
     ├── pages/             Grid page, full-window viewer, Library Insights and Review People
     ├── theme/             Colours, typography, metrics, stylesheet, themed checkboxes

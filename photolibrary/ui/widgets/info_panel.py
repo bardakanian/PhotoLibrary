@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPushButton, QScrollA
 
 from ...core.formatting import format_date, format_dimensions, format_duration, format_size
 from ...core.models import MediaItem
+from ..share import SHARE_LABEL, share_available, share_label
 
 if sys.platform == "darwin":
     REVEAL_LABEL = "Reveal in Finder"
@@ -20,6 +21,7 @@ class InfoPanel(QFrame):
 
     reveal_requested = Signal(object)          # MediaItem
     open_requested = Signal(object)            # MediaItem
+    share_requested = Signal(object)           # list of MediaItem
     trash_requested = Signal()
 
     def __init__(self, parent=None):
@@ -87,12 +89,16 @@ class InfoPanel(QFrame):
         self.open_button = QPushButton("Open in Default App")
         self.open_button.setToolTip("Open in the default app (⌘⇧O)")
         self.open_button.clicked.connect(lambda: self._items and self.open_requested.emit(self._items[0]))
+        self.share_button = QPushButton(SHARE_LABEL)
+        self.share_button.setToolTip("Share with AirDrop, Messages, Mail and more")
+        self.share_button.clicked.connect(lambda: self._items and self.share_requested.emit(list(self._items)))
+        self.share_button.setVisible(share_available())
         self.trash_button = QPushButton("Move to Trash…")
         self.trash_button.setProperty("variant", "danger")
         self.trash_button.setToolTip("Move to Trash (⌘⌫)")
         self.trash_button.clicked.connect(self.trash_requested)
         layout.addSpacing(4)
-        for button in (self.reveal_button, self.open_button, self.trash_button):
+        for button in (self.reveal_button, self.open_button, self.share_button, self.trash_button):
             layout.addWidget(button)
         layout.addStretch(1)
         self.show_items([])
@@ -165,4 +171,7 @@ class InfoPanel(QFrame):
     def _set_buttons(self, reveal: bool, trash: bool) -> None:
         self.reveal_button.setEnabled(reveal)
         self.open_button.setEnabled(reveal)
+        # Sharing works for any selection of files, like Move to Trash.
+        self.share_button.setEnabled(trash)
+        self.share_button.setText(share_label(len(self._items)))
         self.trash_button.setEnabled(trash)
