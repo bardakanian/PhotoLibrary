@@ -131,7 +131,7 @@ incremental indexer) come from the On This Day app.
 - **Viewer**: double-click, Return or ⌘↓ opens an item full-window. ← and → step through
   the library. Esc (or ⌘↑) returns to the grid exactly where you left it. The bar's **⋯** menu
   has Reveal in Finder and Open in Default App, and **Share…** (macOS) opens the system share
-  menu: AirDrop, Messages, Mail, Notes and more.
+  menu: AirDrop, Messages, Mail, Notes and more. In a narrow window Share… is in the ⋯ menu.
   - **Photos** are shown with their EXIF rotation applied. Zoom with ⌘-scroll, pinch,
     ⌘= / ⌘−, or a double-click (Fit ↔ 100%), and drag to pan. The grid thumbnail
     appears at once, then a screen-sized decode replaces it; zooming in past that loads

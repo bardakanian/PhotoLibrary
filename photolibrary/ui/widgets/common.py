@@ -1,6 +1,24 @@
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+
+
+class ElidedLabel(QLabel):
+    """One line of text that ends in … when there isn't room, instead of being cut mid-letter."""
+
+    MIN_WIDTH = 60
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.MIN_WIDTH, super().minimumSizeHint().height())
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        try:
+            text = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideMiddle, self.width())
+            self.style().drawItemText(painter, self.rect(), self.alignment(), self.palette(), self.isEnabled(),
+                                      text, self.foregroundRole())
+        finally:
+            painter.end()
 
 
 class PageHeader(QWidget):

@@ -92,7 +92,6 @@ class InfoPanel(QFrame):
         self.share_button = QPushButton(SHARE_LABEL)
         self.share_button.setToolTip("Share with AirDrop, Messages, Mail and more")
         self.share_button.clicked.connect(lambda: self._items and self.share_requested.emit(list(self._items)))
-        self.share_button.setVisible(share_available())
         self.trash_button = QPushButton("Move to Trash…")
         self.trash_button.setProperty("variant", "danger")
         self.trash_button.setToolTip("Move to Trash (⌘⌫)")
@@ -100,6 +99,8 @@ class InfoPanel(QFrame):
         layout.addSpacing(4)
         for button in (self.reveal_button, self.open_button, self.share_button, self.trash_button):
             layout.addWidget(button)
+        # Only once it is in the layout: showing a widget that has no parent opens it as a window.
+        self.share_button.setVisible(share_available())
         layout.addStretch(1)
         self.show_items([])
 

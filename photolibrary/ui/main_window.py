@@ -368,8 +368,13 @@ class MainWindow(QMainWindow):
                                                        compact=False)
         self.viewer_share_button.clicked.connect(
             lambda: self.share_items(self.target_items(), self.viewer_share_button, self.viewer_share_button.rect()))
-        self.viewer_share_button.setVisible(share_available())
-        self.viewer.top_bar_layout.addWidget(self.viewer_share_button)
+        if share_available():
+            share_action = self.viewer_more_menu.addAction(share_label(1), lambda: self.share_items(
+                self.target_items(), self.viewer_more_button, self.viewer_more_button.rect()))
+            self.viewer.add_overflow_button(self.viewer_share_button, share_action)
+        else:
+            self.viewer_share_button.setParent(self.viewer)
+            self.viewer_share_button.hide()
         self.insights = LibraryInsightsPage(self.theme.colors)
         self.insights.back_requested.connect(self.close_insights)
         self.review = ReviewPage(self.loader, self.theme)
@@ -1291,12 +1296,16 @@ class MainWindow(QMainWindow):
         if rect is None:
             rect = QRect(anchor.mapFromGlobal(QCursor.pos()), QSize(1, 1))
         paths = [item.path for item in items]
+        target = [item.id for item in self.target_items()]
 
         def done(missing: list):
+            # Checking can take a while on a sleeping drive: drop it if you have moved on since.
+            if not anchor.isVisible() or [item.id for item in self.target_items()] != target:
+                return
             if missing:
                 more = f" and {len(missing) - 1:,} more" if len(missing) > 1 else ""
-                self._error("Unable to share", f"{missing[0].name}{more} no longer exists, or its drive "
-                            "is disconnected.")
+                self._error("Unable to share", f"{missing[0].name}{more} can't be found. It may have moved, or its "
+                            "drive may be disconnected.")
                 return
             success, detail = self._show_share_menu(paths, anchor, rect)
             if not success:

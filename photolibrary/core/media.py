@@ -441,7 +441,14 @@ def reveal_command(path: Path, platform: str = sys.platform) -> list[str]:
     return ["xdg-open", str(path.parent)]
 
 
+def missing_file_reason(path: Path) -> str:
+    return f"“{path.name}” can't be found."
+
+
 def reveal_in_file_manager(path: Path) -> tuple[bool, str | None]:
+    # `open` runs on its own and reports a missing file to nobody, so check first.
+    if not path.exists():
+        return False, missing_file_reason(path)
     try:
         spawn_tool(reveal_command(path))
         return True, None
@@ -450,6 +457,8 @@ def reveal_in_file_manager(path: Path) -> tuple[bool, str | None]:
 
 
 def open_in_default_app(path: Path) -> tuple[bool, str | None]:
+    if not path.exists():
+        return False, missing_file_reason(path)
     try:
         if sys.platform == "darwin":
             spawn_tool(["open", str(path)])

@@ -2,13 +2,14 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtMultimedia import QMediaPlayer
-from PySide6.QtGui import QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QAction, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
 from ...core.formatting import format_date
 from ...core.models import MediaItem
 from ..thumbnails import BUCKETS, ThumbnailLoader
 from ..viewer_images import ViewerImageLoader
+from ..widgets.common import ElidedLabel
 from ..widgets.image_canvas import ImageCanvas
 from ..widgets.video_player import VideoPlayer
 
@@ -56,10 +57,10 @@ class ViewerPage(QWidget):
         bar.addStretch(1)
         titles = QVBoxLayout()
         titles.setSpacing(0)
-        self.title = QLabel()
+        self.title = ElidedLabel()
         self.title.setStyleSheet("font-weight: 600;")
         self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.subtitle = QLabel()
+        self.subtitle = ElidedLabel()
         self.subtitle.setProperty("muted", True)
         self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         titles.addWidget(self.title)
@@ -90,6 +91,7 @@ class ViewerPage(QWidget):
         self.position_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         bar.addWidget(self.position_label)
         self.top_bar_layout = bar
+        self._overflow: list[tuple[QPushButton, QAction]] = []
         layout.addWidget(top)
 
         self.content = QStackedWidget()
@@ -182,6 +184,36 @@ class ViewerPage(QWidget):
         if self.current_item is not None:
             self._update_labels(self.current_item)
 
+    def add_overflow_button(self, button: QPushButton, action: QAction) -> None:
+        """Add `button` to the bar; while the bar is too narrow for it, `action` (in a menu) shows instead."""
+        self.top_bar_layout.addWidget(button)
+        self._overflow.append((button, action))
+        self._fit_bar()
+
+    def _fit_bar(self) -> None:
+        """Shorten the bar when the full one doesn't fit, or Qt squeezes the buttons and clips their labels."""
+        if self.width() < self._bar_width(compact=False):
+            self._bar_width(compact=True)
+
+    def _bar_width(self, compact: bool) -> int:
+        """Show the full or the compact bar and return the least width it needs."""
+        self.faces_button.setText("☺" if compact else "☺  Faces")
+        self.live_button.setText("◉" if compact else "◉ LIVE")
+        for button in (self.faces_button, self.live_button):
+            button.setAccessibleName(button.toolTip())  # still named for VoiceOver when only the icon shows
+        self.zoom_label.setVisible(not compact)
+        # At least 90 px keeps the buttons still while stepping; "12,345 of 31,058" needs more.
+        self.position_label.setMinimumWidth(max(90, self.position_label.sizeHint().width()))
+        for button, action in self._overflow:
+            button.setVisible(not compact)
+            action.setVisible(compact)
+        self.top_bar_layout.invalidate()
+        return self.top_bar_layout.minimumSize().width()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_bar()
+
     def shutdown(self) -> None:
         self.video.stop()
         self.images.shutdown()
@@ -228,6 +260,7 @@ class ViewerPage(QWidget):
             self._show_photo(item)
             if self.faces_button.isChecked():
                 self.faces_needed.emit(item)
+        self._fit_bar()  # LIVE, 100% and the position come and go with the item
         self._prefetch_neighbours()
 
     def _show_photo(self, item: MediaItem) -> None:
@@ -284,7 +317,10 @@ class ViewerPage(QWidget):
 
     def _zoom_changed(self, scale: float) -> None:
         self.zoom_label.setText("Fit" if self.canvas.is_fitted else f"{round(scale * 100)}%")
-        self.fit_button.setText("100%" if self.canvas.is_fitted else "Fit")
+        label = "100%" if self.canvas.is_fitted else "Fit"
+        if label != self.fit_button.text():
+            self.fit_button.setText(label)
+            self._fit_bar()
         self.fit_button.setToolTip("Actual size (⌘0)" if self.canvas.is_fitted else "Zoom to fit (⌘0)")
 
     # Faces ---------------------------------------------------------------
@@ -293,6 +329,7 @@ class ViewerPage(QWidget):
         self.faces_button.setVisible(available)
         if not available:
             self.faces_button.setChecked(False)
+        self._fit_bar()
 
     def set_faces(self, item_id: int, faces: list) -> None:
         """Faces of photo `item_id` (PhotoFace); ignored if another photo is showing by now."""

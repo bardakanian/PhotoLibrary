@@ -5,6 +5,12 @@ With every change, bump `VERSION` in `photolibrary/core/constants.py` and add an
 Versions before 1.6.0 were numbered afterwards from the git history: a minor version for each
 commit that added features, a patch version for each fix.
 
+## 1.25.1 — 2026-12-21
+- Fix: the viewer's bar no longer clips its buttons or overlaps the position in a narrow window. When space is short, **Share…** moves into the **⋯** menu, Faces and LIVE show only their icons, the zoom percentage is hidden, and a long filename is shortened with "…".
+- Fix: **Reveal in Finder** and **Open in Default App** say so when the file is missing, instead of doing nothing.
+- Fix: the share menu no longer opens after you have moved on to another photo or left the viewer while a slow drive was answering.
+- Fix: the Info panel's Share button no longer appears for an instant as a window of its own at startup.
+
 ## 1.25.0 — 2026-12-20
 - **Share…** on macOS opens the system share menu (AirDrop, Messages, Mail, Notes, Photos and the rest) for the photo or video in the viewer, or for every selected item: a button in the viewer's bar and the Info panel, and an item in the grid's right-click menu ("Share 3 Items…"). Files that have gone missing are reported instead of shared. It isn't offered on Windows.
 - The viewer's bar has a **⋯** menu with Reveal in Finder (⇧⌘R) and Open in Default App (⇧⌘O), which the viewer had only in the Go menu.

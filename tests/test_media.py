@@ -166,7 +166,17 @@ class FileManagerTests(unittest.TestCase):
     def test_reveal_reports_failure(self):
         from pathlib import Path
         with patch.object(media.subprocess, "Popen", side_effect=OSError("nope")):
-            self.assertEqual(media.reveal_in_file_manager(Path("/x.jpg")), (False, "nope"))
+            self.assertEqual(media.reveal_in_file_manager(Path(__file__)), (False, "nope"))
+
+    def test_missing_file_is_reported_without_running_anything(self):
+        # `open` fails on its own later, where nobody sees it.
+        from pathlib import Path
+        for command in (media.reveal_in_file_manager, media.open_in_default_app):
+            with patch.object(media.subprocess, "Popen") as popen:
+                success, detail = command(Path("/no/such/photo.jpg"))
+            self.assertFalse(success)
+            self.assertIn("photo.jpg", detail)
+            popen.assert_not_called()
 
 
 _real_spotlight_lookup = media.parse_macos_metadata_date  # captured before TempAppTestCase stubs it
